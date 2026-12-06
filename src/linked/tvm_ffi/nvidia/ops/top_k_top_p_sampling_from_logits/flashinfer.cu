@@ -19,7 +19,6 @@
 #include "data_type.h"
 #include "dispatcher.h"
 #include "linked/tvm_ffi/nvidia/ops/top_k_top_p_sampling_from_logits/flashinfer.h"
-#include "native/cpu/caster_.h"
 #include "native/cuda/nvidia/caster.cuh"
 #include "native/cuda/nvidia/runtime_.h"
 
@@ -348,11 +347,9 @@ double ReadTopP(const Tensor tensor, Tensor::Size row) {
   const auto offset = row * tensor.stride(0);
   switch (tensor.dtype()) {
     case DataType::kFloat16:
-      return Caster<Device::Type::kCpu>::Cast<float>(
-          static_cast<const Float16*>(tensor.data())[offset]);
+      return static_cast<const Float16*>(tensor.data())[offset].ToFloat();
     case DataType::kBFloat16:
-      return Caster<Device::Type::kCpu>::Cast<float>(
-          static_cast<const BFloat16*>(tensor.data())[offset]);
+      return static_cast<const BFloat16*>(tensor.data())[offset].ToFloat();
     case DataType::kFloat32:
       return static_cast<const float*>(tensor.data())[offset];
     case DataType::kFloat64:
