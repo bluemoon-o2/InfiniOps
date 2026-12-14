@@ -15,6 +15,11 @@
 #include "native/ascend/workspace_pool_.h"
 #include "operator.h"
 
+#ifdef INFINI_HAS_CUSTOM_KERNELS
+#include "aclrtlaunch_mtp_mask_embedding_i32.h"
+#include "aclrtlaunch_mtp_mask_embedding_i64.h"
+#endif
+
 namespace infini::ops {
 
 template <>
@@ -41,6 +46,12 @@ class Operator<MtpMaskEmbedding, Device::Type::kAscend, 0>
       throw std::invalid_argument(
           "unsupported Ascend MtpMaskEmbedding operands");
     }
+#ifdef INFINI_HAS_CUSTOM_KERNELS
+    // Each core must own different 32-byte cache lines for in-place writes.
+    use_custom_ = rows_ > 0 && cols_ > 0 && embedding.shape()[2] > 0 &&
+                  embedding.shape()[2] % 16 == 0;
+    if (use_custom_) return;
+#endif
     Tensor position_view{const_cast<void*>(positions.data()),
                          {rows_, cols_, 1},
                          positions.dtype(),
@@ -93,10 +104,30 @@ class Operator<MtpMaskEmbedding, Device::Type::kAscend, 0>
     if (fill_zero_) aclDestroyScalar(fill_zero_);
   }
 
-  bool capture_safe() const override { return false; }
+  bool capture_safe() const override { return use_custom_; }
 
   void operator()(Tensor embedding, const Tensor positions) const override {
     auto stream = static_cast<aclrtStream>(stream_);
+#ifdef INFINI_HAS_CUSTOM_KERNELS
+    if (use_custom_) {
+      const auto tokens = static_cast<int64_t>(rows_ * cols_);
+      const auto width = static_cast<int64_t>(embedding.shape()[2]);
+      const bool aligned =
+          reinterpret_cast<uintptr_t>(embedding.data()) % 32 == 0;
+      const auto blocks =
+          aligned ? static_cast<uint32_t>(std::min<int64_t>(tokens, 32)) : 1U;
+      auto* position_data = const_cast<void*>(positions.data());
+      const auto status = positions.dtype() == DataType::kInt64
+                              ? aclrtlaunch_mtp_mask_embedding_i64(
+                                    blocks, stream, embedding.data(),
+                                    position_data, tokens, width)
+                              : aclrtlaunch_mtp_mask_embedding_i32(
+                                    blocks, stream, embedding.data(),
+                                    position_data, tokens, width);
+      ascend::CheckAcl(status, "Ascend MtpMaskEmbedding");
+      return;
+    }
+#endif
     auto& arena = ascend::GetWorkspacePool().Ensure(
         stream, scratch_size_ + workspace_size_, "mtp_mask_embedding");
     auto* mask = arena.buf;
@@ -130,6 +161,7 @@ class Operator<MtpMaskEmbedding, Device::Type::kAscend, 0>
   mutable ascend::AclTensorCache embedding_cache_;
   mutable ascend::AclTensorCache positions_cache_;
   mutable ascend::AclTensorCache mask_cache_;
+  bool use_custom_{false};
   size_t rows_{0};
   size_t cols_{0};
   uint64_t scratch_size_{0};

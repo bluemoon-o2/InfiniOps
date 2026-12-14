@@ -33,7 +33,8 @@ class Operator<ReshapeAndCacheFlash, Device::Type::kAscend>
            Tensor value_cache)
       : ReshapeAndCacheFlash(key, value, slot_mapping, k_scale, v_scale,
                              kv_cache_dtype, key_cache, value_cache),
-        use_fast_path_(dtype_ != DataType::kFloat32 && key.IsContiguous() &&
+        use_fast_path_(kv_cache_dtype != "auto_masked" &&
+                       dtype_ != DataType::kFloat32 && key.IsContiguous() &&
                        value.IsContiguous() && key_cache.IsContiguous() &&
                        value_cache.IsContiguous()),
         num_blocks_(key_cache.size(0)),
