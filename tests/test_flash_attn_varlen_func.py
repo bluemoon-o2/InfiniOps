@@ -24,6 +24,8 @@ if not hasattr(infini.ops, "FlashAttnVarlenFunc"):
         ((5, 2), (3, 6), 4, 2, True, (-1, -1), 0.125, False, False),
         ((4, 3), (6, 2), 4, 2, False, (2, 1), None, False, False),
         ((4, 3), (6, 2), 4, 2, True, (2, 1), None, False, False),
+        # Tiny Llama prefill must work without a caller-provided LSE tensor.
+        ((2,), (2,), 1, 1, True, (-1, -1), None, True, False),
         ((13,), (13,), 32, 2, True, (-1, -1), None, True, False),
         # MiniCPM4 batched prefill; catches the Iluvatar HD128 pipeline regression.
         ((1024,) * 16, (1024,) * 16, 32, 2, True, (-1, -1), None, True, False),

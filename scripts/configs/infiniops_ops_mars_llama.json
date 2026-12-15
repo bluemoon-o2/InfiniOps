@@ -67,6 +67,9 @@
   "mamba_selective_scan": {
     "public_api_only": true
   },
+  "matmul_weight_nz": {
+    "public_api_only": true
+  },
   "moe_align_block_size": {
     "public_api_only": true
   },
@@ -149,6 +152,9 @@
     "public_api_only": true
   },
   "topk_softmax": {
+    "public_api_only": true
+  },
+  "trans_matmul_weight_nz": {
     "public_api_only": true
   },
   "tril": {

@@ -26,7 +26,11 @@ class Operator<FlashAttnVarlenFunc, Device::Type::kMars, 0>
                             block_table, max_seqlen_q, max_seqlen_k, dropout_p,
                             softmax_scale, causal, window_size, softcap,
                             deterministic, return_attn_probs, out, softmax_lse,
-                            s_dmask) {}
+                            s_dmask),
+        lse_bytes_(static_cast<std::size_t>(cu_seqlens_q.numel() - 1) *
+                   q.size(1) * max_seqlen_q * sizeof(float)) {}
+
+  std::size_t workspace_size_in_bytes() const override { return lse_bytes_; }
 
   bool capture_safe() const override { return true; }
 
@@ -41,6 +45,9 @@ class Operator<FlashAttnVarlenFunc, Device::Type::kMars, 0>
                   const bool deterministic, const bool return_attn_probs,
                   Tensor out, std::optional<Tensor> softmax_lse,
                   std::optional<Tensor> s_dmask) const override;
+
+ private:
+  std::size_t lse_bytes_;
 };
 
 }  // namespace infini::ops
