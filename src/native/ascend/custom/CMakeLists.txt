@@ -70,6 +70,7 @@ ascendc_library(no_workspace_kernel STATIC
     per_token_quant_i8/op_kernel/per_token_quant_i8.cpp
     rms_norm_token_quant_i8/op_kernel/rms_norm_token_quant_i8.cpp
     speculative_greedy_sample/op_kernel/speculative_greedy_sample.cpp
+    speculative_prepare_single_draft/op_kernel/speculative_prepare_single_draft.cpp
     mtp_mask_embedding/op_kernel/mtp_mask_embedding.cpp
 )
 

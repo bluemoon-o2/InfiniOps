@@ -50,6 +50,7 @@
   "speculative_greedy_sample": {"implementations": [0]},
   "speculative_mask_rejected_slots": {"implementations": [0]},
   "speculative_prepare_inputs": {"implementations": [0]},
+  "speculative_prepare_single_draft": {"implementations": [0]},
   "top_k_top_p_sample_infinilm": {"implementations": [0]},
   "top_k_top_p_sampler": {"implementations": [0]},
   "top_k_top_p_sampling_from_logits": {"implementations": [0]},

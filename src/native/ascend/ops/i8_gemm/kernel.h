@@ -34,7 +34,11 @@ class Operator<I8Gemm, Device::Type::kAscend, 0> : public I8Gemm {
         a.dtype() != DataType::kInt8 || b.dtype() != DataType::kInt8 ||
         (c.dtype() != DataType::kFloat16 && c.dtype() != DataType::kBFloat16 &&
          c.dtype() != DataType::kFloat32 && c.dtype() != DataType::kInt32) ||
-        as.dtype() != DataType::kFloat32 || bs.dtype() != DataType::kFloat32 ||
+        as.dtype() != DataType::kFloat32 ||
+        (bs.dtype() != DataType::kFloat32 &&
+         !(bs.dtype() == DataType::kBFloat16 && b.ndim() == 4 &&
+           (c.dtype() == DataType::kBFloat16 ||
+            c.dtype() == DataType::kInt32))) ||
         c.device() != a.device() || c.device() != b.device() ||
         c.device() != as.device() || c.device() != bs.device()) {
       return false;
@@ -79,8 +83,8 @@ class Operator<I8Gemm, Device::Type::kAscend, 0> : public I8Gemm {
                      ? std::vector<int64_t>(b.shape().begin(), b.shape().end())
                      : std::vector<int64_t>{},
                  b.ndim() == 4 ? ACL_FORMAT_FRACTAL_NZ : ACL_FORMAT_ND),
-        bs_cache_({static_cast<int64_t>(c.shape()[1])}, ACL_FLOAT,
-                  const_cast<void*>(bs.data())),
+        bs_cache_({static_cast<int64_t>(c.shape()[1])},
+                  ascend::ToAclDtype(bs.dtype()), const_cast<void*>(bs.data())),
         weight_nz_(b.ndim() == 4),
         has_bias_(bias.has_value()),
         transpose_x2_(b.ndim() != 4 && b.stride(0) == 1),
