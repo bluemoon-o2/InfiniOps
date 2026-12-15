@@ -3,7 +3,7 @@
 
 // Emit definitions only for the backends enabled in this translation unit.
 
-#if defined(WITH_CPU) || defined(WITH_TORCH)
+#ifdef WITH_CPU
 #define INFINI_OPS_TORCH_INSTANTIATE_CPU(Op, Index) \
   template class Operator<Op, Device::Type::kCpu, Index>;
 #else

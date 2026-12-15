@@ -34,7 +34,60 @@ class Operator<FlashAttnWithKvcache, Device::Type::kMars, 0>
                              num_splits, return_softmax_lse, out, softmax_lse) {
   }
 
-  bool capture_safe() const override { return true; }
+  static bool supports(const Tensor q, Tensor k_cache, Tensor v_cache,
+                       const std::optional<Tensor> k,
+                       const std::optional<Tensor> v,
+                       const std::optional<Tensor> rotary_cos,
+                       const std::optional<Tensor> rotary_sin,
+                       const std::optional<Tensor> cache_seqlens,
+                       const std::optional<Tensor> cache_batch_idx,
+                       const std::optional<Tensor> cache_leftpad,
+                       const std::optional<Tensor> block_table,
+                       const std::optional<Tensor> alibi_slopes,
+                       const std::optional<double> softmax_scale,
+                       const bool causal,
+                       const std::vector<int64_t> window_size,
+                       const double softcap, const bool rotary_interleaved,
+                       const int64_t num_splits, const bool return_softmax_lse,
+                       Tensor out, std::optional<Tensor> softmax_lse) {
+    using namespace mars_flash_attn;
+    return FlashAttnWithKvcache::supports(
+               q, k_cache, v_cache, k, v, rotary_cos, rotary_sin, cache_seqlens,
+               cache_batch_idx, cache_leftpad, block_table, alibi_slopes,
+               softmax_scale, causal, window_size, softcap, rotary_interleaved,
+               num_splits, return_softmax_lse, out, softmax_lse) &&
+           cache_seqlens && block_table && !k && !v && !rotary_cos &&
+           !rotary_sin && !cache_batch_idx && !cache_leftpad && !alibi_slopes &&
+           !return_softmax_lse && !softmax_lse && softcap == 0.0 &&
+           num_splits <= 1 && k_cache.shape() == v_cache.shape() &&
+           FitsDescriptor(q) && FitsDescriptor(k_cache) &&
+           FitsDescriptor(v_cache) && FitsDescriptor(*cache_seqlens) &&
+           q.size(2) <= INT_MAX / q.size(1) && FitsDescriptor(out) &&
+           FitsDescriptor(*block_table) && ValidScale(softmax_scale) &&
+           window_size[0] <= INT_MAX && window_size[1] <= INT_MAX;
+  }
+
+  // The short form has no page table.
+  static bool supports(const Tensor, Tensor, Tensor, Tensor) { return false; }
+
+  static bool supports(const Tensor q, Tensor k_cache, Tensor v_cache,
+                       const std::optional<Tensor> k,
+                       const std::optional<Tensor> v,
+                       const std::optional<Tensor> rotary_cos,
+                       const std::optional<Tensor> rotary_sin,
+                       const int64_t cache_seqlens,
+                       const std::optional<Tensor> cache_batch_idx,
+                       const std::optional<Tensor> cache_leftpad,
+                       const std::optional<Tensor> block_table,
+                       const std::optional<Tensor> alibi_slopes,
+                       const std::optional<double> softmax_scale,
+                       const bool causal,
+                       const std::vector<int64_t> window_size,
+                       const double softcap, const bool rotary_interleaved,
+                       const int64_t num_splits, const bool return_softmax_lse,
+                       Tensor out, std::optional<Tensor> softmax_lse) {
+    return false;
+  }
 
   std::size_t workspace_size_in_bytes() const override {
     if (q_shape_.size() < 3) return 0;

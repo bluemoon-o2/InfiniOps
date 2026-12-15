@@ -32,7 +32,36 @@ class Operator<FlashAttnVarlenFunc, Device::Type::kMars, 0>
 
   std::size_t workspace_size_in_bytes() const override { return lse_bytes_; }
 
-  bool capture_safe() const override { return true; }
+  static bool supports(
+      const Tensor q, const Tensor k, const Tensor v, const Tensor cu_seqlens_q,
+      const Tensor cu_seqlens_k, const std::optional<Tensor> alibi_slopes,
+      const std::optional<Tensor> block_table, const int64_t max_seqlen_q,
+      const int64_t max_seqlen_k, const double dropout_p,
+      const std::optional<double> softmax_scale, const bool causal,
+      const std::vector<int64_t> window_size, const double softcap,
+      const bool deterministic, const bool return_attn_probs, Tensor out,
+      std::optional<Tensor> softmax_lse, std::optional<Tensor> s_dmask) {
+    using namespace mars_flash_attn;
+    return FlashAttnVarlenFunc::supports(
+               q, k, v, cu_seqlens_q, cu_seqlens_k, alibi_slopes, block_table,
+               max_seqlen_q, max_seqlen_k, dropout_p, softmax_scale, causal,
+               window_size, softcap, deterministic, return_attn_probs, out,
+               softmax_lse, s_dmask) &&
+           block_table && !alibi_slopes && !return_attn_probs && !softmax_lse &&
+           !s_dmask && k.shape() == v.shape() && max_seqlen_q <= INT_MAX &&
+           max_seqlen_k <= INT_MAX && FitsDescriptor(q) && FitsDescriptor(k) &&
+           FitsDescriptor(v) && FitsDescriptor(cu_seqlens_q) &&
+           FitsDescriptor(cu_seqlens_k) &&
+           q.size(1) <= INT_MAX / max_seqlen_q && FitsDescriptor(out) &&
+           FitsDescriptor(*block_table) && ValidScale(softmax_scale) &&
+           window_size[0] <= INT_MAX && window_size[1] <= INT_MAX;
+  }
+
+  // The short form has no page table.
+  static bool supports(const Tensor, const Tensor, const Tensor, const Tensor,
+                       const Tensor, int64_t, int64_t, Tensor) {
+    return false;
+  }
 
   void operator()(const Tensor q, const Tensor k, const Tensor v,
                   const Tensor cu_seqlens_q, const Tensor cu_seqlens_k,
