@@ -102,7 +102,9 @@ class FlashAttnWithKvcache : public Operator<FlashAttnWithKvcache> {
         // K, V, and O through one head dimension and any other differing
         // k/v head dims stay rejected.
         (q.size(3) == v_cache.size(3) && q.size(3) > 256 &&
-         !(q.device().type() == Device::Type::kAscend && q.size(3) <= 512)) ||
+         !((q.device().type() == Device::Type::kAscend ||
+            q.device().type() == Device::Type::kNvidia) &&
+           q.size(3) <= 512)) ||
         v_cache.size(3) == 0 ||
         (q.size(3) != v_cache.size(3) &&
          (q.size(3) != 576 || v_cache.size(3) != 512)) ||
@@ -373,7 +375,8 @@ class FlashAttnWithKvcache : public Operator<FlashAttnWithKvcache> {
     assert(head_size_ > 0 &&
            (q.size(3) == v_cache.size(3)
                 ? (head_size_ <= 256 ||
-                   (q.device().type() == Device::Type::kAscend &&
+                   ((q.device().type() == Device::Type::kAscend ||
+                     q.device().type() == Device::Type::kNvidia) &&
                     head_size_ <= 512))
                 : (head_size_ == 576 && v_cache.size(3) == 512)) &&
            "`FlashAttnWithKvcache` requires a head dimension no greater than "
