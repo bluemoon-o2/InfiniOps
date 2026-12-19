@@ -1205,6 +1205,32 @@ if(WITH_CAMBRICON AND TORCH_SOURCES)
     list(APPEND TORCH_RUNTIME_DIRS "${_torch_mlu_library_dir}")
 endif()
 
+if(WITH_MARS AND WITH_TORCH)
+    execute_process(
+        COMMAND "${_TORCH_PYTHON}" -c
+            "import importlib.util, os; print(os.path.realpath(importlib.util.find_spec('flash_attn_2_cuda').origin))"
+        OUTPUT_VARIABLE _mars_flash_attn_library
+        OUTPUT_STRIP_TRAILING_WHITESPACE
+        RESULT_VARIABLE _mars_flash_attn_result
+    )
+    if(NOT _mars_flash_attn_result EQUAL 0 OR NOT _mars_flash_attn_library)
+        message(FATAL_ERROR
+            "WITH_MARS requires the flash_attn_2_cuda Python extension.")
+    endif()
+    get_filename_component(_mars_flash_attn_dir
+        "${_mars_flash_attn_library}" DIRECTORY)
+    add_library(infini_ops_mars_flash_attn UNKNOWN IMPORTED)
+    set_target_properties(infini_ops_mars_flash_attn PROPERTIES
+        IMPORTED_LOCATION "${_mars_flash_attn_library}")
+    target_link_libraries(infiniops PRIVATE infini_ops_mars_flash_attn)
+    set_property(TARGET infiniops APPEND PROPERTY LINK_DEPENDS
+        "${_mars_flash_attn_library}")
+    set_property(TARGET infiniops APPEND PROPERTY BUILD_RPATH
+        "${_mars_flash_attn_dir}")
+    list(APPEND TORCH_RUNTIME_DIRS "${_mars_flash_attn_dir}")
+    message(STATUS "Using Mars flash_attn library: ${_mars_flash_attn_library}")
+endif()
+
 if(TORCH_SOURCES)
     set(INFINI_OPS_TORCH_UNITY_BATCH_SIZE "8" CACHE STRING
         "Number of torch sources to include in each generated unity translation unit; set to 1 to disable")
